@@ -1875,6 +1875,8 @@ function getEffStats(pid,mrFilter){
   const ta=hasTD?validRegTDs.filter(_taPresent).length:ps.ta;
   const taErz=hasTD?validRegTDs.filter(t=>(t.ersatz||[]).includes(pid)).length:0;
   const tg=hasTD?validRegTDs.length:ps.tg;
+  // Count training days missed due to injury (informational only, no stat impact)
+  const taInj=hasTD?D.trainingDays.filter(td=>!td.isHoliday&&injs.some(inj=>td.date>=inj.from&&(!inj.to||td.date<=inj.to))&&!_taPresent(td)).length:0;
   const taAll=hasTD?validTDs.filter(_taPresent).length:(ps.ta||0);
   const tgAll=hasTD?validTDs.length:(ps.tg||0);
   const taHol=hasTD?validTDs.filter(t=>t.isHoliday&&_taPresent(t)).length:0;
@@ -1909,7 +1911,7 @@ function getEffStats(pid,mrFilter){
   const maxMinFromMR=hasMR?allPR.reduce((a,r,i)=>{
     const mr2=allMR[i];return a+(r.kader?(mr2.matchDuration||80):0);
   },0):null;
-  return{ta,tg,taErz,taAll,tgAll,taHol,tgHol,kn,s11,em,ew,aw,gk,grk,rk,vl,goalsTotal,
+  return{ta,tg,taErz,taInj,taAll,tgAll,taHol,tgHol,kn,s11,em,ew,aw,gk,grk,rk,vl,goalsTotal,
     tib:ps.tib,tao:ps.tao,ts:ps.ts,tk:ps.tk,
     penSaved,penMissed,penWon,penCaused,penScored,
     sn:cleanSheets,maxMinFromMR,
@@ -2395,11 +2397,18 @@ function renderTrainerCockpit(){
   // ── A: Compute KPIs ──
   const _regTDsFok=D.trainingDays.filter(td=>!td.isHoliday);
   const totDays=_regTDsFok.length;
+  const _isInjOn=(p,date)=>(p.injuries||[]).some(inj=>date>=inj.from&&(!inj.to||date<=inj.to));
   const _activePlFok=D.players.filter(p=>!p.leftDate||p.leftDate>=new Date().toISOString().slice(0,10));
   let teamAtt=0;
-  if(totDays>0&&_activePlFok.length>0){
-    const presences=_activePlFok.map(p=>{const pTDs=_regTDsFok.filter(td=>(!p.joinDate||td.date>=p.joinDate));return pTDs.length?pTDs.filter(td=>(td.present||[]).includes(p.id)||(td.ersatz||[]).includes(p.id)).length/pTDs.length*100:0;});
-    teamAtt=Math.round(_tcAvg(presences));
+  if(_regTDsFok.length&&_activePlFok.length>0){
+    // Per day: who was eligible (active + not injured + already joined)?
+    const dayScores=_regTDsFok.map(td=>{
+      const elig=_activePlFok.filter(p=>(!p.joinDate||td.date>=p.joinDate)&&!_isInjOn(p,td.date));
+      if(!elig.length)return null;
+      const pres=elig.filter(p=>(td.present||[]).includes(p.id)||(td.ersatz||[]).includes(p.id)).length;
+      return pres/elig.length*100;
+    }).filter(v=>v!==null);
+    teamAtt=dayScores.length?Math.round(dayScores.reduce((a,v)=>a+v,0)/dayScores.length):0;
   }
   const _ntwSess=D.sessions.filter(s=>!isTW(s.playerId));
   const allDist=_ntwSess.filter(s=>parseFloat(s.distance||0)>0).map(s=>parseFloat(s.distance));
@@ -3065,7 +3074,9 @@ function renderSpielerMatrix(){
   var regTDsAll=D.trainingDays.filter(function(td){return!td.isHoliday;});
   var players=D.players.filter(function(p){return(posF==='all'||p.pos===posF)&&(!search||p.name.toLowerCase().indexOf(search)>=0);});
   var rows=players.map(function(p){
-    var pRegTDs=regTDsAll.filter(function(td){return(!p.joinDate||td.date>=p.joinDate)&&(!p.leftDate||td.date<=p.leftDate);});
+    var pInjs=p.injuries||[];
+    var _isInjMat=function(date){return pInjs.some(function(inj){return date>=inj.from&&(!inj.to||date<=inj.to);});};
+    var pRegTDs=regTDsAll.filter(function(td){return(!p.joinDate||td.date>=p.joinDate)&&(!p.leftDate||td.date<=p.leftDate)&&!_isInjMat(td.date);});
     var pTotDays=pRegTDs.length;
     var allSess=D.sessions.filter(function(s){return s.playerId===p.id&&parseFloat(s.distance||0)>0;});
     var sess=rangeV==='all'?allSess:allSess.slice(-parseInt(rangeV));
@@ -3629,9 +3640,18 @@ function renderTeamScore(mrList){
   const totalGelbRot=allEvts.filter(e=>e.type==='card'&&e.cardType==='gelbrot').length;
   const totalRot=allEvts.filter(e=>e.type==='card'&&e.cardType==='rot').length;
   const _regTDs=D.trainingDays.filter(t=>!t.isHoliday);
+  const _isInjOnSt=(p,date)=>(p.injuries||[]).some(inj=>date>=inj.from&&(!inj.to||date<=inj.to));
   const _activePlayers=D.players.filter(p=>!p.leftDate||p.leftDate>=new Date().toISOString().slice(0,10));
-  const teamAtt=_activePlayers.length&&_regTDs.length?
-    Math.round(_activePlayers.reduce((a,p)=>{const pTDs=_regTDs.filter(t=>(!p.joinDate||t.date>=p.joinDate));return a+(pTDs.length?pTDs.filter(t=>(t.present||[]).includes(p.id)||(t.ersatz||[]).includes(p.id)).length/pTDs.length*100:0)},0)/_activePlayers.length):0;
+  const teamAtt=(()=>{
+    if(!_regTDs.length||!_activePlayers.length)return 0;
+    const dayScores=_regTDs.map(td=>{
+      const elig=_activePlayers.filter(p=>(!p.joinDate||td.date>=p.joinDate)&&!_isInjOnSt(p,td.date));
+      if(!elig.length)return null;
+      const pres=elig.filter(p=>(td.present||[]).includes(p.id)||(td.ersatz||[]).includes(p.id)).length;
+      return pres/elig.length*100;
+    }).filter(v=>v!==null);
+    return dayScores.length?Math.round(dayScores.reduce((a,v)=>a+v,0)/dayScores.length):0;
+  })();
   // Mannschaftsscore (0-100)
   const winScore=Math.min(40,Math.round(wins/mrList.length*40+(draws/mrList.length*15)));
   const gdPerGame=(goalsFor-goalsAgainst)/mrList.length;
@@ -3907,13 +3927,17 @@ function sessExcludeInjured(pid,sessions){
 function renderInjurySection(p){
   const injs=p.injuries||[];
   const today=new Date().toISOString().slice(0,10);
-  const injRows=injs.map((inj,i)=>`
-    <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--brd);font-size:12px">
+  // Count training days missed due to each injury (informational)
+  const injTDsTotal=D.trainingDays?D.trainingDays.filter(td=>!td.isHoliday&&injs.some(inj=>td.date>=inj.from&&(!inj.to||td.date<=inj.to))&&!((td.present||[]).includes(p.id)||(td.ersatz||[]).includes(p.id))).length:0;
+  const injRows=injs.map((inj,i)=>{
+    const missed=D.trainingDays?D.trainingDays.filter(td=>!td.isHoliday&&td.date>=inj.from&&(!inj.to||td.date<=inj.to)&&!((td.present||[]).includes(p.id)||(td.ersatz||[]).includes(p.id))).length:0;
+    return `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--brd);font-size:12px">
       <span style="color:var(--red)">🏥</span>
       <span style="flex:1">${fmtD(inj.from)} – ${inj.to?fmtD(inj.to):'<span style="color:var(--red);font-weight:700">aktuell</span>'}</span>
+      ${missed?`<span style="font-size:10px;background:#fef2f2;color:#c0392b;padding:1px 6px;border-radius:8px;font-weight:700;border:1px solid #fca5a5">${missed} Training${missed!==1?'s':''} verpasst</span>`:''}
       <span style="color:var(--muted);font-size:11px">${inj.note||''}</span>
       ${isTr?`<button onclick="delInj('${p.id}',${i})" style="border:none;background:none;color:var(--red);cursor:pointer;font-size:12px">✕</button>`:''}
-    </div>`).join('');
+    </div>`;}).join('');
   const addForm=isTr?`<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end">
     <div><label style="font-size:11px;color:var(--muted)">Von</label><input type="date" id="inj-from" value="${today}" style="display:block;padding:4px 6px;border-radius:5px;border:1px solid var(--brd);font-size:12px"></div>
     <div><label style="font-size:11px;color:var(--muted)">Bis (leer = noch verletzt)</label><input type="date" id="inj-to" style="display:block;padding:4px 6px;border-radius:5px;border:1px solid var(--brd);font-size:12px"></div>
@@ -3922,7 +3946,7 @@ function renderInjurySection(p){
   </div>`:'';
   if(!injs.length&&!isTr&&!isSL)return '';
   return `<div class="card trainer-only" style="margin-bottom:12px;border-left:4px solid var(--red)">
-    <div style="font-size:13px;font-weight:800;margin-bottom:8px">🏥 Verletzungshistorie</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px"><div style="font-size:13px;font-weight:800">🏥 Verletzungshistorie</div>${injTDsTotal>0?`<span style="font-size:11px;background:#fef2f2;color:#c0392b;padding:2px 8px;border-radius:8px;font-weight:700;border:1px solid #fca5a5">${injTDsTotal} Trainings verpasst · zählt nicht gegen Statistik</span>`:''}</div>
     ${injs.length?injRows:'<div style="font-size:12px;color:var(--muted)">Keine Verletzungen eingetragen</div>'}
     ${addForm}
   </div>`;
@@ -4700,7 +4724,7 @@ function renderPlSt(p,col){
   const keyItems=[
     {val:String(tg),lbl:'Tore',sub:(s.ts||0)+' Schuss · '+(s.tk||0)+' Kopf',col:'var(--grn)'},
     {val:String(s.vl||0),lbl:'Vorlagen',sub:'',col:'var(--pur)'},
-    {val:att+'%',lbl:'Anwesenheit',sub:(s.ta||0)+' / '+(s.tg||0)+' (o. Ferien)'+(s.taErz>0?' inkl. '+s.taErz+' 🔄 Ersatz':'')+(s.tgHol>0?' · '+s.taHol+'/'+s.tgHol+' Ferien':''),col:attC},
+    {val:att+'%',lbl:'Anwesenheit',sub:(s.ta||0)+' / '+(s.tg||0)+' (verfügb.)'+(s.taErz>0?' · '+s.taErz+' 🔄 Ersatz':'')+(s.taInj>0?' · '+s.taInj+' 🏥 Verletzung':'')+(s.tgHol>0?' · '+s.taHol+'/'+s.tgHol+' Ferien':''),col:attC},
     {val:String(s.em||0),lbl:'Einsatzminuten',sub:mp+'% der max. Zeit',col:minC},
     {val:tg>0?String(Math.round((s.em||0)/tg)):'–',lbl:'Min. pro Tor',sub:tg+' Tore gesamt',col:'var(--org)'},
     {val:String(s.kn||0),lbl:'Kadernominierungen',sub:'S11: '+(s.s11||0)+' · Einwechs.: '+(s.ew||0),col:'var(--txt)'},

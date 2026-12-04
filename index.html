@@ -449,6 +449,10 @@ input:focus,select:focus { border-color:var(--grn);box-shadow:0 0 0 3px rgba(26,
       <div><label>Name</label><input type="text" id="mn" placeholder="Vorname Nachname" style="margin-top:3px"></div>
       <div><label>Position</label><select id="mp" style="margin-top:3px"><option>Torwart</option><option>Innenverteidiger</option><option>Außenverteidiger</option><option>Defensives Mittelfeld</option><option>Zentrales Mittelfeld</option><option>Offensives Mittelfeld</option><option>Außenstürmer</option><option>Stürmer</option></select></div>
       <div><label>Trikotnummer</label><input type="number" id="mno" min="1" max="99" placeholder="10" style="margin-top:3px"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">
+        <div><label>Beitrittsdatum <span style="font-weight:400;color:var(--muted)">(optional)</span></label><input type="date" id="mp-join" style="margin-top:3px" title="Ab wann werden Trainings für diesen Spieler gezählt"></div>
+        <div><label>Abgang <span style="font-weight:400;color:var(--muted)">(leer = aktiv)</span></label><input type="date" id="mp-left" style="margin-top:3px" title="Spieler ist ab diesem Datum inaktiv (Daten bleiben erhalten)"></div>
+      </div>
     </div>
     <div class="ma"><button class="btn btn-gr" onclick="cmod('ap')">Abbrechen</button><button class="btn btn-g" onclick="svPlayer()">Hinzufügen</button></div>
   </div>
@@ -1358,7 +1362,9 @@ function sp(name,pid){
 }
 function svPlayer(){
   const n=document.getElementById('mn').value.trim();if(!n)return;
-  D.players.push({id:Date.now().toString(),name:n,pos:document.getElementById('mp').value,number:document.getElementById('mno').value||'?'});
+  const _join=document.getElementById('mp-join').value||'';
+  const _left=document.getElementById('mp-left').value||'';
+  D.players.push({id:Date.now().toString(),name:n,pos:document.getElementById('mp').value,number:document.getElementById('mno').value||'?',joinDate:_join||undefined,leftDate:_left||undefined});
   sv();cmod('ap');document.getElementById('mn').value='';renderTeam();
 }
 
@@ -1703,7 +1709,10 @@ function oTA(id){
   const excused=td?td.excused||[]:[];
   const ersatz=td?td.ersatz||[]:[];
   const box=document.getElementById('ta-players');
-  box.innerHTML=D.players.map((p,i)=>{
+  const today=new Date().toISOString().slice(0,10);
+  const _activePl=D.players.filter(p=>!p.leftDate||p.leftDate>=today);
+  const _leftPl=D.players.filter(p=>p.leftDate&&p.leftDate<today);
+  box.innerHTML=_activePl.map((p,i)=>{
     const col=COLS[i%COLS.length],chk=present.includes(p.id)?'checked':'',exc=excused.includes(p.id),erz=ersatz.includes(p.id);
     const bg=chk?'#e6f4e6':erz?'#eff6ff':exc?'#fffbe6':'#fafafa';
     const bc=chk?'#b0d8b0':erz?'#93c5fd':exc?'#f59e0b':'#eee';
@@ -1738,8 +1747,9 @@ function updTAColor(pid){
   updTACount();
 }
 function updTACount(){
-  const n=D.players.filter(p=>document.getElementById('ta-cb-'+p.id)?.checked).length;
-  const nErz=D.players.filter(p=>document.getElementById('ta-erz-'+p.id)?.checked).length;
+  const _allTACandidates=D.players.filter(p=>{const t=new Date().toISOString().slice(0,10);return !p.leftDate||p.leftDate>=t;});
+  const n=_allTACandidates.filter(p=>document.getElementById('ta-cb-'+p.id)?.checked).length;
+  const nErz=_allTACandidates.filter(p=>document.getElementById('ta-erz-'+p.id)?.checked).length;
   document.getElementById('ta-count').textContent=n+' anwesend'+(nErz?' + '+nErz+' 🔄 Ersatzleistung':'')+' / '+D.players.length+' Spieler';
 }
 function taRenderTAGuests(){
@@ -1774,9 +1784,10 @@ function svTA(){
   const id=document.getElementById('ta-id').value||Date.now().toString();
   const date=document.getElementById('ta-dt').value,label=document.getElementById('ta-lb').value;
   if(!date){alert('Datum angeben.');return;}
-  const present=D.players.filter(p=>document.getElementById('ta-cb-'+p.id)?.checked).map(p=>p.id);
-  const ersatz=D.players.filter(p=>!present.includes(p.id)&&document.getElementById('ta-erz-'+p.id)?.checked).map(p=>p.id);
-  const excused=D.players.filter(p=>!present.includes(p.id)&&!ersatz.includes(p.id)&&document.getElementById('ta-exc-'+p.id)?.checked).map(p=>p.id);
+  const _svActivePl=D.players.filter(p=>{const t2=new Date().toISOString().slice(0,10);return !p.leftDate||p.leftDate>=t2;});
+  const present=_svActivePl.filter(p=>document.getElementById('ta-cb-'+p.id)?.checked).map(p=>p.id);
+  const ersatz=_svActivePl.filter(p=>!present.includes(p.id)&&document.getElementById('ta-erz-'+p.id)?.checked).map(p=>p.id);
+  const excused=_svActivePl.filter(p=>!present.includes(p.id)&&!ersatz.includes(p.id)&&document.getElementById('ta-exc-'+p.id)?.checked).map(p=>p.id);
   const taGW=document.getElementById('ta-guests-wrap');
   const guests=(taGW&&taGW._guests)||[];
   const existing=D.trainingDays.findIndex(t=>t.id===id);
@@ -1853,7 +1864,12 @@ function getEffStats(pid,mrFilter){
   const p4inj=D.players.find(x=>x.id===pid);
   const injs=p4inj?p4inj.injuries||[]:[];
   const notInjured=td=>!injs.some(inj=>td.date>=inj.from&&(!inj.to||td.date<=inj.to));
-  const validTDs=hasTD?D.trainingDays.filter(notInjured):[];
+  const validTDs=hasTD?D.trainingDays.filter(td=>{
+    if(!notInjured(td))return false;
+    if(p4inj&&p4inj.joinDate&&td.date<p4inj.joinDate)return false;
+    if(p4inj&&p4inj.leftDate&&td.date>p4inj.leftDate)return false;
+    return true;
+  }):[];
   const validRegTDs=validTDs.filter(t=>!t.isHoliday);
   const _taPresent=t=>((t.present||[]).includes(pid)||(t.ersatz||[]).includes(pid));
   const ta=hasTD?validRegTDs.filter(_taPresent).length:ps.ta;
@@ -1953,7 +1969,9 @@ function renderMRStarters(){
   ct.innerHTML='<span style="color:var(--grn);font-weight:700">'+mrStrs.length+'/11 Start</span>'
     +(mrBench.length?'<span style="color:#1a5e8a;font-weight:700;margin-left:6px">+ '+mrBench.length+' Bank</span>':'')
     +'<span style="color:var(--muted);margin-left:6px">= '+total+' Kader</span>';
-  c.innerHTML=banner+D.players.map((p,i)=>{
+  const mrDate=document.getElementById('mr-dt')?.value||'';
+  const mrActivePl=D.players.filter(p=>!p.leftDate||(mrDate?p.leftDate>=mrDate:true));
+  c.innerHTML=banner+mrActivePl.map((p,i)=>{
     const inStr=mrStrs.includes(p.id),inBench=mrBench.includes(p.id);
     const isSubIn=!inStr&&!inBench&&mrEvts.some(e=>e.type==='sub'&&e.playerInId===p.id);
     let bg,bc,numC,nameC,lbl,extra='';
@@ -2377,10 +2395,11 @@ function renderTrainerCockpit(){
   // ── A: Compute KPIs ──
   const _regTDsFok=D.trainingDays.filter(td=>!td.isHoliday);
   const totDays=_regTDsFok.length;
+  const _activePlFok=D.players.filter(p=>!p.leftDate||p.leftDate>=new Date().toISOString().slice(0,10));
   let teamAtt=0;
-  if(totDays>0&&D.players.length>0){
-    const presences=D.players.map(p=>_regTDsFok.filter(td=>(td.present||[]).includes(p.id)).length);
-    teamAtt=Math.round(_tcAvg(presences)/totDays*100);
+  if(totDays>0&&_activePlFok.length>0){
+    const presences=_activePlFok.map(p=>{const pTDs=_regTDsFok.filter(td=>(!p.joinDate||td.date>=p.joinDate));return pTDs.length?pTDs.filter(td=>(td.present||[]).includes(p.id)||(td.ersatz||[]).includes(p.id)).length/pTDs.length*100:0;});
+    teamAtt=Math.round(_tcAvg(presences));
   }
   const _ntwSess=D.sessions.filter(s=>!isTW(s.playerId));
   const allDist=_ntwSess.filter(s=>parseFloat(s.distance||0)>0).map(s=>parseFloat(s.distance));
@@ -3043,13 +3062,14 @@ function renderSpielerMatrix(){
   var posF=(document.getElementById('tc-pos-filter')||{}).value||'all';
   var rangeV=(document.getElementById('tc-range-filter')||{}).value||'5';
   var search=((document.getElementById('tc-search')||{}).value||'').toLowerCase().trim();
-  var regTDsMat=D.trainingDays.filter(function(td){return!td.isHoliday;});
-  var totDays=regTDsMat.length;
+  var regTDsAll=D.trainingDays.filter(function(td){return!td.isHoliday;});
   var players=D.players.filter(function(p){return(posF==='all'||p.pos===posF)&&(!search||p.name.toLowerCase().indexOf(search)>=0);});
   var rows=players.map(function(p){
+    var pRegTDs=regTDsAll.filter(function(td){return(!p.joinDate||td.date>=p.joinDate)&&(!p.leftDate||td.date<=p.leftDate);});
+    var pTotDays=pRegTDs.length;
     var allSess=D.sessions.filter(function(s){return s.playerId===p.id&&parseFloat(s.distance||0)>0;});
     var sess=rangeV==='all'?allSess:allSess.slice(-parseInt(rangeV));
-    var att=totDays>0?Math.round(regTDsMat.filter(function(td){return(td.present||[]).indexOf(p.id)>=0||(td.ersatz||[]).indexOf(p.id)>=0;}).length/totDays*100):0;
+    var att=pTotDays>0?Math.round(pRegTDs.filter(function(td){return(td.present||[]).indexOf(p.id)>=0||(td.ersatz||[]).indexOf(p.id)>=0;}).length/pTotDays*100):0;
     var dist=sess.length?_tcAvg(sess.map(function(s){return parseFloat(s.distance);})):0;
     var spd=sess.length?_tcAvg(sess.filter(function(s){return parseFloat(s.maxSprint||0)>0;}).map(function(s){return parseFloat(s.maxSprint);})):0;
     var hi=sess.length?_tcAvg(sess.filter(function(s){return parseFloat(s.hiInt||0)>0;}).map(function(s){return parseFloat(s.hiInt);})):0;
@@ -3609,8 +3629,9 @@ function renderTeamScore(mrList){
   const totalGelbRot=allEvts.filter(e=>e.type==='card'&&e.cardType==='gelbrot').length;
   const totalRot=allEvts.filter(e=>e.type==='card'&&e.cardType==='rot').length;
   const _regTDs=D.trainingDays.filter(t=>!t.isHoliday);
-  const teamAtt=D.players.length&&_regTDs.length?
-    Math.round(D.players.reduce((a,p)=>a+(_regTDs.filter(t=>(t.present||[]).includes(p.id)).length/_regTDs.length*100),0)/D.players.length):0;
+  const _activePlayers=D.players.filter(p=>!p.leftDate||p.leftDate>=new Date().toISOString().slice(0,10));
+  const teamAtt=_activePlayers.length&&_regTDs.length?
+    Math.round(_activePlayers.reduce((a,p)=>{const pTDs=_regTDs.filter(t=>(!p.joinDate||t.date>=p.joinDate));return a+(pTDs.length?pTDs.filter(t=>(t.present||[]).includes(p.id)||(t.ersatz||[]).includes(p.id)).length/pTDs.length*100:0)},0)/_activePlayers.length):0;
   // Mannschaftsscore (0-100)
   const winScore=Math.min(40,Math.round(wins/mrList.length*40+(draws/mrList.length*15)));
   const gdPerGame=(goalsFor-goalsAgainst)/mrList.length;
@@ -4077,7 +4098,15 @@ function renderPlayer(){
   const p=D.players.find(p=>p.id===aPl);if(!p)return;
   const ps=pSess(p.id),gs=pGames(p.id),idx=D.players.indexOf(p),col=COLS[idx%COLS.length];
   const delBtn=isTr?`<button class="btn-d" style="padding:6px 11px;font-size:11px;border-radius:5px" onclick="delPl('${p.id}')">Entfernen</button>`:'';
+  const joinLeftHtml=isTr?`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px">
+    <label style="font-size:11px;color:var(--muted)">Beitritt:</label>
+    <input type="date" value="${p.joinDate||''}" onchange="plSetDate('${p.id}','joinDate',this.value)" style="font-size:11px;padding:2px 6px;border-radius:5px;border:1px solid var(--brd);background:var(--sfc);color:var(--fg)" title="Trainings werden ab diesem Datum gezählt">
+    <label style="font-size:11px;color:var(--muted);margin-left:6px">Abgang:</label>
+    <input type="date" value="${p.leftDate||''}" onchange="plSetDate('${p.id}','leftDate',this.value)" style="font-size:11px;padding:2px 6px;border-radius:5px;border:1px solid var(--brd);background:var(--sfc);color:var(--fg)" title="Leer lassen = aktiv. Bei Abgang: Spieler aus Team-Berechnungen ausgeschlossen">
+    ${p.leftDate?`<span style="font-size:10px;background:#fef2f2;color:#c0392b;padding:2px 7px;border-radius:8px;font-weight:700;border:1px solid #fca5a5">⬛ Abgang ${p.leftDate}</span>`:''}
+  </div>`:'';
   const injHtml=renderInjurySection(p);
+  const isActive=!p.leftDate||p.leftDate>=new Date().toISOString().slice(0,10);
 
   // GPS sessions sorted oldest→newest
   const _plSess=(D.sessions||[]).filter(s=>s.playerId===p.id&&parseFloat(s.distance||0)>0)
@@ -4244,6 +4273,7 @@ function renderPlayer(){
       </div>
       ${perfBarHtml}
     </div>
+    ${joinLeftHtml}
     ${lastSessHtml}
     ${scoreHtml}
     ${injHtml}
@@ -4745,6 +4775,17 @@ function renderPlSt(p,col){
     const el=document.getElementById('ch-st-g');if(!el)return;
     CHS['ch-st-g']=new Chart(el,{type:'bar',data:{labels:['In Box','Außerhalb','Schuss','Kopf'],datasets:[{data:[s.tib||0,s.tao||0,s.ts||0,s.tk||0],backgroundColor:['#1a6a35','#c94f18','#1d4ed8','#6d28d9'],borderRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,grid:{color:'rgba(0,0,0,.05)'},ticks:{stepSize:1,font:{size:9}}}}}});
   },50);
+}
+function plSetDate(pid,field,val){
+  const p=D.players.find(x=>x.id===pid);if(!p)return;
+  if(val)p[field]=val;else delete p[field];
+  sv();renderPlayer();renderTeam();
+}
+function plToggleActive(pid){
+  const p=D.players.find(x=>x.id===pid);if(!p)return;
+  if(p.leftDate)delete p.leftDate;
+  else p.leftDate=new Date().toISOString().slice(0,10);
+  sv();renderPlayer();renderTeam();
 }
 function delPl(pid){if(!confirm('Spieler und alle Daten löschen?'))return;D.players=D.players.filter(p=>p.id!==pid);D.sessions=D.sessions.filter(s=>s.playerId!==pid);D.games=D.games.filter(g=>g.playerId!==pid);D.pstats=D.pstats.filter(s=>s.playerId!==pid);sv();document.getElementById('nb-pl').style.display='none';aPl=null;sp('team');}
 

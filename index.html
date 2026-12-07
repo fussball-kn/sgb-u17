@@ -4141,8 +4141,8 @@ function renderPlayer(){
   // Hero performance bar – 5 fixed KPIs
   const _avgDist=_plSess.length?_avg('distance'):null;
   const _avgSpeed=_plSess.length?_avg('maxSprint'):null;
-  const _allTDs=(D.trainingDays||[]);
-  const _attPct=_allTDs.length?Math.round(_allTDs.filter(td=>(td.present||[]).includes(p.id)).length/_allTDs.length*100):null;
+  const _phSt=getEffStats(p.id);
+  const _attPct=_phSt.tg>0?attPct(_phSt):null;
   const _calcMins=(mrs)=>mrs.reduce((acc,mr)=>{const m=computePMS(p.id,mr);if(m==null)return acc;return{played:acc.played+(m.minutes||0),possible:acc.possible+(mr.matchDuration||80)};},{played:0,possible:0});
   const _offR=_calcMins((D.matchReports||[]).filter(mr=>(mr.gameType||'official')!=='friendly'));
   const _friR=_calcMins((D.matchReports||[]).filter(mr=>mr.gameType==='friendly'));
@@ -4777,20 +4777,26 @@ function renderPlSt(p,col){
   document.getElementById('pt-c').innerHTML=stFiltUI+keyBlock+einsatzCard+chartsRow+twCard
     +`<div style="margin-top:6px;display:flex;align-items:center;gap:8px">${src}${editBtn}</div>`;
 
-  // match report history
-  const plMRs=(D.matchReports||[]).filter(m=>(m.players||[]).some(pp=>pp.playerId===p.id&&pp.kader)).sort((a,b)=>b.date.localeCompare(a.date));
+  // match report history – use computePMS to handle both old (starters/bench) and new (players) formats
+  const plMRs=(D.matchReports||[]).filter(m=>computePMS(p.id,m)!==null).sort((a,b)=>b.date.localeCompare(a.date));
   if(plMRs.length){
     const mrHtml=`<div class="card" style="margin-top:12px">
-      <div style="font-size:12px;font-weight:800;margin-bottom:7px">Spielberichte (${plMRs.length})</div>
-      <table class="tbl"><thead><tr><th>Datum</th><th>Gegner</th><th>Typ</th><th class="num">Min</th><th class="num">Tore</th><th class="num">Assist</th><th class="num">Start</th><th class="num">Karten</th></tr></thead>
-      <tbody>${plMRs.map(m=>{const pr=computePMS(p.id,m)||{};const tc=(pr.gk||0)+(pr.grk||0)+(pr.rk||0);return`<tr>
-        <td>${fmtD(m.date)} ${isTr?`<button onclick="event.stopPropagation();oMR('${m.id}')" style="font-size:10px;padding:2px 6px;background:var(--org);color:#fff;border:none;border-radius:4px;cursor:pointer;margin-left:4px">Bearb.</button><button onclick="event.stopPropagation();delMR('${m.id}')" style="font-size:10px;padding:2px 6px;background:#fde8e8;color:var(--red);border:none;border-radius:4px;cursor:pointer">✕</button>`:''}</td><td>${m.opponent||'?'} ${m.home==='home'?'(H)':'(A)'}</td>
-        <td><span style="font-size:10px;padding:1px 6px;border-radius:8px;font-weight:700;background:${(m.gameType||'official')==='official'?'#fff0e6':'#e8f0fe'};color:${(m.gameType||'official')==='official'?'var(--org)':'#1d4ed8'}">${(m.gameType||'official')==='official'?'Pflicht':'Test'}</span></td>
-        <td class="num"><strong>${pr.minutes||0}'</strong></td>
-        <td class="num" style="color:var(--grn);font-weight:700">${pr.goals||0}</td>
-        <td class="num" style="color:var(--pur);font-weight:700">${pr.assists||0}</td>
-        <td class="num">${pr.start11?'JA':'–'}</td>
-        <td class="num">${tc||'-'}</td>
+      <div style="font-size:12px;font-weight:800;margin-bottom:7px">Spielminuten (${plMRs.length} Spiele)</div>
+      <table class="tbl"><thead><tr><th>Datum</th><th>Gegner</th><th>Ergebnis</th><th>Typ</th><th class="num">Min</th><th class="num">Tore</th><th class="num">Assist</th><th class="num">Start</th><th class="num">🃏</th></tr></thead>
+      <tbody>${plMRs.map(m=>{const pr=computePMS(p.id,m)||{};const tc=(pr.gk||0)+(pr.grk||0)+(pr.rk||0);
+        const gu=m.goalsUs!=null?m.goalsUs:'?',gt=m.goalsThem!=null?m.goalsThem:'?';
+        const won=(m.goalsUs!=null&&m.goalsThem!=null)?(m.goalsUs>m.goalsThem?'win':m.goalsUs<m.goalsThem?'loss':'draw'):null;
+        const ergCol=won==='win'?'var(--grn)':won==='loss'?'var(--red)':'var(--muted)';
+        return`<tr>
+        <td style="white-space:nowrap">${fmtD(m.date)} ${isTr?`<button onclick="event.stopPropagation();oMR('${m.id}')" style="font-size:10px;padding:2px 5px;background:var(--org);color:#fff;border:none;border-radius:4px;cursor:pointer;margin-left:3px">✎</button>`:''}</td>
+        <td>${m.opponent||'?'} <span style="font-size:9px;color:var(--muted)">${m.home==='home'?'H':'A'}</span></td>
+        <td style="font-weight:700;color:${ergCol}">${gu}:${gt}</td>
+        <td><span style="font-size:9px;padding:1px 5px;border-radius:8px;font-weight:700;background:${(m.gameType||'official')==='official'?'#fff0e6':'#e8f0fe'};color:${(m.gameType||'official')==='official'?'var(--org)':'#1d4ed8'}">${(m.gameType||'official')==='official'?'P':'T'}</span></td>
+        <td class="num"><strong style="color:${(pr.minutes||0)>=(m.matchDuration||80)?'var(--grn)':'var(--txt)'}">${pr.minutes||0}'</strong></td>
+        <td class="num" style="color:var(--grn);font-weight:700">${(pr.goals||0)||'–'}</td>
+        <td class="num" style="color:var(--pur);font-weight:700">${(pr.assists||0)||'–'}</td>
+        <td class="num">${pr.start11?'✓':'–'}</td>
+        <td class="num">${tc?`<span style="color:var(--red)">${tc}</span>`:'-'}</td>
       </tr>`;}).join('')}</tbody></table></div>`;
     document.getElementById('pt-c').innerHTML+=mrHtml;
   }

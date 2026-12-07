@@ -3146,6 +3146,7 @@ function renderSpielerMatrix(){
       +'<td>'+(r.pmins||0)+'</td>'
       +'<td>'+(r.tmins||0)+'</td>'
       +'<td style="font-size:16px;color:'+(r.trend==='↑'?'var(--grn)':r.trend==='↓'?'var(--red)':'var(--txt3)')+'">'+r.trend+'</td>'
+      +(isTr?(function(){var lg=_loginData[r.p.id];if(!lg)return'<td style="color:var(--muted);font-size:10px;text-align:center">–</td>';var d=new Date(lg);var dd=String(d.getDate()).padStart(2,'0');var mm=String(d.getMonth()+1).padStart(2,'0');var yy=String(d.getFullYear()).slice(2);var hh=String(d.getHours()).padStart(2,'0');var min=String(d.getMinutes()).padStart(2,'0');var now=new Date();var diff=Math.floor((now-d)/864e5);var col=diff<=3?'var(--grn)':diff<=7?'#ca8a04':'var(--muted)';return'<td style="font-size:10px;color:'+col+';font-weight:700;text-align:center;white-space:nowrap">'+dd+'.'+mm+'.'+yy+'<br><span style="font-size:9px;font-weight:400;color:var(--muted)">'+hh+':'+min+'</span></td>';}()):'')
       +'</tr>');
     }).join('')
     +(!rows.length?'<tr><td colspan="16" style="text-align:center;color:var(--txt3);padding:20px">Keine Spieler gefunden.</td></tr>':'')

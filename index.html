@@ -1430,7 +1430,7 @@ function renderVergleichPlayer(){
     {label:'Team-Durchschnitt',data:teamVals,borderColor:'#1d4ed8',backgroundColor:'#1a5e8a22',pointRadius:4,pointBackgroundColor:'#1d4ed8',borderDash:[4,3]}
   ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:8,font:{size:11}}}},scales:{r:{beginAtZero:true,ticks:{font:{size:9}}}}}});
   parent.insertAdjacentHTML('afterend','<div class="g2" style="margin-top:12px" id="cmp-pl-extra">'
-    +'<div class="card"><div class="cv">Deine Anwesenheit</div><div class="cn" style="color:'+(myAtt>=80?'var(--grn)':myAtt>=60?'#ca8a04':'var(--red)')+'">'+Math.round(myAtt)+'%</div><div class="cs">'+_regTDsCmp.filter(td=>(td.present||[]).includes(p.id)).length+' / '+_regTDsCmp.length+' (o. Ferien)</div></div>'
+    +'<div class="card"><div class="cv">Deine Anwesenheit</div><div class="cn" style="color:'+(myAtt>=75?'var(--grn)':myAtt>=60?'#ca8a04':'var(--red)')+'">'+Math.round(myAtt)+'%</div><div class="cs">'+_regTDsCmp.filter(td=>(td.present||[]).includes(p.id)).length+' / '+_regTDsCmp.length+' (o. Ferien)</div></div>'
     +'<div class="card"><div class="cv">Team-Ø Anwesenheit</div><div class="cn" style="color:#1a5e8a">'+Math.round(teamAttAvg)+'%</div><div class="cs">Alle Spieler</div></div></div>');
 }
 
@@ -2985,7 +2985,7 @@ function renderFokusCards(){
   }
   // E: LOW_ATT
   if(cards.length<6&&fcTotDays>0){
-    const _lowAtt=D.players.filter(p=>!usedIds.has(p.id)).map(p=>{const _st=getEffStats(p.id);const att=attPct(_st);return {p,att};}).filter(x=>x.att<70&&x.att>0).sort((a,b)=>a.att-b.att);
+    const _lowAtt=D.players.filter(p=>!usedIds.has(p.id)).map(p=>{const _st=getEffStats(p.id);const att=attPct(_st);return {p,att};}).filter(x=>x.att<75&&x.att>0).sort((a,b)=>a.att-b.att);
     if(_lowAtt.length>0){cards.push({p:_lowAtt[0].p,reason:'⚠️ Nur '+_lowAtt[0].att+'% Trainingsanwesenheit'});usedIds.add(_lowAtt[0].p.id);}
   }
   // F: LOAD_DROP
@@ -3133,7 +3133,7 @@ function renderSpielerMatrix(){
       +'<td onclick="tcToggleCompare(\''+r.p.id+'\',event)" style="text-align:center"><button class="tc-comp-btn'+(inComp?' on':'')+'" title="'+(inComp?'Aus Vergleich entfernen':'Zum Vergleich hinzufügen')+'">'+( inComp?'●':'○')+'</button></td>'
       +'<td><strong>'+(inComp?'<span style="'+dotStyle+'"></span>':'')+'#'+r.p.number+' '+r.p.name+'</strong></td>'
       +'<td><span style="background:var(--grn);color:#fff;padding:2px 6px;border-radius:3px;font-size:9px;font-weight:700">'+(r.p.pos||'–')+'</span></td>'
-      +'<td><span style="color:'+(r.att>=80?'var(--grn)':r.att>=60?'#ca8a04':'var(--red)')+'">'+r.att+'%</span></td>'
+      +'<td><span style="color:'+(r.att>=75?'var(--grn)':r.att>=60?'#ca8a04':'var(--red)')+'">'+r.att+'%</span></td>'
       +'<td>'+(r.dist?r.dist.toFixed(1)+' km':'–')+'</td>'
       +'<td>'+(r.spd?r.spd.toFixed(1):'–')+'</td>'
       +'<td>'+(r.hi?Math.round(r.hi):'–')+'</td>'
@@ -3391,7 +3391,7 @@ function renderTeam(){
   const _avgSpdV=_spdSess.length?_spdSess.reduce((sum,s)=>sum+parseFloat(s.maxSprint),0)/_spdSess.length:null;
   const _topSpdE=_spdSess.reduce((mx,s)=>parseFloat(s.maxSprint)>parseFloat(mx?.maxSprint||0)?s:mx,null);
   const _topSpdPl=_topSpdE?D.players.find(p=>p.id===_topSpdE.playerId):null;
-  const _attCol=_avgAttPct>=80?'var(--grn)':_avgAttPct>=60?'#ca8a04':'var(--red)';
+  const _attCol=_avgAttPct>=75?'var(--grn)':_avgAttPct>=60?'#ca8a04':'var(--red)';
   document.getElementById('t-sc-cards').innerHTML=
     '<div class="card" style="text-align:center;padding:12px 8px"><div style="font-size:9px;font-weight:700;color:var(--txt2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">KADER</div><div style="font-family:var(--fd);font-size:26px;font-weight:800;color:var(--txt);line-height:1">'+D.players.length+'</div><div style="font-size:10px;color:var(--txt3);margin-top:2px">Spieler</div></div>'
    +'<div class="card" style="text-align:center;padding:12px 8px"><div style="font-size:9px;font-weight:700;color:var(--txt2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">TRAININGSEINHEITEN</div><div style="font-family:var(--fd);font-size:26px;font-weight:800;color:var(--txt);line-height:1">'+_trainingCount+'</div><div style="font-size:10px;color:var(--txt3);margin-top:2px">erfasst</div></div>'
@@ -3424,7 +3424,7 @@ function renderTeam(){
       <div class="pc-stats">
         <div class="pc-stat"><div class="pc-sv">${ps.length}</div><div class="pc-sl">Training</div></div>
         <div class="pc-stat"><div class="pc-sv">${st.em||0}</div><div class="pc-sl">Minuten</div></div>
-        <div class="pc-stat"><div class="pc-sv" style="color:${(()=>{const _a=attPct(st);return _a===0?'var(--txt3)':_a>=80?'#1a6a35':_a>=60?'#ca8a04':'#c0392b';})()}">${attPct(st)>0?attPct(st)+'%':'–'}</div><div class="pc-sl">Anwesen.</div></div>
+        <div class="pc-stat"><div class="pc-sv" style="color:${(()=>{const _a=attPct(st);return _a===0?'var(--txt3)':_a>=75?'#1a6a35':_a>=60?'#ca8a04':'#c0392b';})()}">${attPct(st)>0?attPct(st)+'%':'–'}</div><div class="pc-sl">Anwesen.</div></div>
         <div class="pc-stat"><div class="pc-sv" style="color:${(()=>{const _ps=(D.sessions||[]).filter(s=>s.playerId===p.id&&parseFloat(s.distance||0)>0).sort((a,b)=>a.date.localeCompare(b.date)),_r=_ps.slice(-4);if(!_r.length)return 'var(--txt3)';const _av=k=>_ps.length?_ps.reduce((a,s)=>a+parseFloat(s[k]||0),0)/_ps.length:0,_rv=k=>_r.reduce((a,s)=>a+parseFloat(s[k]||0),0)/_r.length,_tds=(D.trainingDays||[]).slice(-6),_att=_tds.length?Math.round(_tds.filter(td=>(td.present||[]).includes(p.id)).length/_tds.length*25):0,sc=Math.min(100,_att+(_av('distance')>0?Math.min(25,Math.round((_rv('distance')/_av('distance'))*20)):0)+(_av('hiInt')>0?Math.min(25,Math.round((_rv('hiInt')/_av('hiInt'))*20)):0)+(_av('maxSprint')>0?Math.min(25,Math.round((_rv('maxSprint')/_av('maxSprint'))*20)):0));return sc>=80?'#1a6a35':sc>=60?'#ca8a04':'#c0392b';})()}">${(()=>{const _ps=(D.sessions||[]).filter(s=>s.playerId===p.id&&parseFloat(s.distance||0)>0).sort((a,b)=>a.date.localeCompare(b.date)),_r=_ps.slice(-4);if(!_r.length)return '–';const _av=k=>_ps.length?_ps.reduce((a,s)=>a+parseFloat(s[k]||0),0)/_ps.length:0,_rv=k=>_r.reduce((a,s)=>a+parseFloat(s[k]||0),0)/_r.length,_tds=(D.trainingDays||[]).slice(-6),_att=_tds.length?Math.round(_tds.filter(td=>(td.present||[]).includes(p.id)).length/_tds.length*25):0;return Math.min(100,_att+(_av('distance')>0?Math.min(25,Math.round((_rv('distance')/_av('distance'))*20)):0)+(_av('hiInt')>0?Math.min(25,Math.round((_rv('hiInt')/_av('hiInt'))*20)):0)+(_av('maxSprint')>0?Math.min(25,Math.round((_rv('maxSprint')/_av('maxSprint'))*20)):0));})()}</div><div class="pc-sl">Score</div></div>
       </div></div>`;}).join('');
 }
@@ -3723,7 +3723,7 @@ function renderStatsOv(){
   const avgET2=mrList.length?(mrList.reduce((a,mr)=>a+(mr.etH2||0),0)/mrList.length).toFixed(1):'–';
   const avgNSZtotal=mrList.length?(mrList.reduce((a,mr)=>a+(mr.etH1||0)+(mr.etH2||0),0)/mrList.length).toFixed(1):'–';
   const avgNSZ=mrList.length?avgNSZtotal+' Min':'–';
-  const attCol=avgAtt>=80?'var(--grn)':avgAtt>=65?'#ca8a04':'var(--red)';
+  const attCol=avgAtt>=75?'var(--grn)':avgAtt>=60?'#ca8a04':'var(--red)';
   const filterLabel=stFilter==='official'?'Pflichtspiele':stFilter==='friendly'?'Testspiele':'Alle Spiele';
   document.getElementById('sts-ov-cards').innerHTML=`
     <div class="card"><div class="cv">Ø Tore/Spiel</div><div class="cn" style="color:var(--grn)">${avgGoals}</div><div class="cs">Pflicht: ${avgPflG} · Test: ${avgTestG} · ${mrAll.length} Spiele</div></div>
@@ -3744,7 +3744,7 @@ function renderStatsOv(){
     const i=D.players.indexOf(p);
     const s=getEffStats(p.id,stFilter==='all'?undefined:stFilter),col=COLS[i%COLS.length];
     const att=attPct(s),mp=minPct(s),mx=maxMin(s),tg=totalGoals(s);
-    const attColor=att>=80?'var(--grn)':att>=60?'#ca8a04':'var(--red)';
+    const attColor=att>=75?'var(--grn)':att>=60?'#ca8a04':'var(--red)';
     const minColor=mp>=80?'var(--grn)':mp>=50?'#ca8a04':'var(--red)';
     const egoSt=s.ego>0?'color:var(--red);font-weight:800':'';
     const del=isTr?`<td><button style="font-size:10px;padding:3px 7px;border-radius:4px;border:none;cursor:pointer;color:#fff;background:var(--pur)" onclick="opEditSt('${p.id}')">✏️ Stats</button></td>`:'<td></td>';
@@ -3843,7 +3843,7 @@ function renderStatsCharts(){
     gtColors=['#1a6a35','#c94f18','#1d4ed8','#6d28d9'];
   }
   CHS['ch-gtypes']=new Chart(document.getElementById('ch-gtypes'),{type:'doughnut',data:{labels:gtLabels,datasets:[{data:gtData,backgroundColor:gtColors,borderWidth:2,borderColor:'rgba(255,255,255,.6)'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:8,font:{size:9},color:'#64748b',padding:10}}},cutout:'60%'}});
-  CHS['ch-att']=new Chart(document.getElementById('ch-att'),{type:'bar',data:{labels:D.players.map(p=>p.name.split(' ')[0]),datasets:[{data:D.players.map(p=>attPct(getEffStats(p.id))),backgroundColor:D.players.map(p=>{const a=attPct(getEffStats(p.id));return a>=80?'#1a6a35':a>=60?'#ca8a04':'#c0392b';}),borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,max:100,grid:{color:'rgba(0,0,0,.05)'},ticks:{callback:v=>v+'%',font:{size:9}}}}}});
+  CHS['ch-att']=new Chart(document.getElementById('ch-att'),{type:'bar',data:{labels:D.players.map(p=>p.name.split(' ')[0]),datasets:[{data:D.players.map(p=>attPct(getEffStats(p.id))),backgroundColor:D.players.map(p=>{const a=attPct(getEffStats(p.id));return a>=75?'#1a6a35':a>=60?'#ca8a04':'#c0392b';}),borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,max:100,grid:{color:'rgba(0,0,0,.05)'},ticks:{callback:v=>v+'%',font:{size:9}}}}}});
   // Zone chart — events by time period across all match reports
   dch('ch-zones');
   const hasNSZ1=(D.matchReports||[]).some(mr=>(mr.etH1||0)>0);
@@ -4547,7 +4547,7 @@ function renderPlRec(p){
   for(const td of _tdsReg){if(_plPresent(td)){s2++;maxStreak=Math.max(maxStreak,s2);}else{s2=0;}}
   const attPctVal=_tdsReg.length?Math.round(_present.length/_tdsReg.length*100):null;
   const attPctAll=_tdsAll.length?Math.round((_present.length+_presentHol.length)/_tdsAll.length*100):null;
-  const attCol=attPctVal===null?'var(--txt3)':attPctVal>=80?'#1a6a35':attPctVal>=60?'#ca8a04':'#c0392b';
+  const attCol=attPctVal===null?'var(--txt3)':attPctVal>=75?'#1a6a35':attPctVal>=60?'#ca8a04':'#c0392b';
   const _erzCount=_tdsReg.filter(td=>(td.ersatz||[]).includes(pid)).length;
   const _dotHtml=_tdsAll.slice(-30).map(td=>{
     const p2=(td.present||[]).includes(pid),erz=(td.ersatz||[]).includes(pid),exc=(td.excused||[]).includes(pid),hol=td.isHoliday;
@@ -4739,7 +4739,7 @@ function renderPlRec(p){
 function renderPlSt(p,col){
   const sfArg=plStFilter==='all'?undefined:plStFilter;
   const s=getEffStats(p.id,sfArg),tg=totalGoals(s),att=attPct(s),mp=minPct(s),mx=maxMin(s);
-  const attC=att>=80?'var(--grn)':att>=60?'#ca8a04':'var(--red)';
+  const attC=att>=75?'var(--grn)':att>=60?'#ca8a04':'var(--red)';
   const minC=mp>=80?'var(--grn)':mp>=50?'#ca8a04':'var(--red)';
   const src=s.hasMR?'<span style="font-size:10px;background:#e6f4e6;color:var(--grn);padding:2px 7px;border-radius:8px;font-weight:700;border:1px solid #b0d8b0">aus Spielberichten</span>':s.hasTD?'<span style="font-size:10px;background:#e8f0fe;color:#1a5e8a;padding:2px 7px;border-radius:8px;font-weight:700;border:1px solid #b0c8f0">aus Anwesenheitslisten</span>':'';
   const editBtn=isTr?`<button class="btn btn-p" onclick="opEditSt('${p.id}')">Manuell bearbeiten</button>`:'';
@@ -5052,7 +5052,7 @@ function renderEltern(){
   const attCs=document.getElementById('el-att-cs');
   if(attSeason!==null){
     attEl.textContent=att2w!==null?att2w+'%':attSeason+'%';
-    const attCol=parseInt(attEl.textContent)>=80?'var(--grn)':parseInt(attEl.textContent)>=65?'#ca8a04':'var(--red)';
+    const attCol=parseInt(attEl.textContent)>=75?'var(--grn)':parseInt(attEl.textContent)>=60?'#ca8a04':'var(--red)';
     attEl.style.color=attCol;
     if(attCs){
       const s2w=att2w!==null?'<span style="font-weight:700">Letzte 2 Wochen: '+att2w+'%</span>':'<span style="color:var(--muted)">Keine Trainings letzte 2 Wochen</span>';
@@ -5091,7 +5091,7 @@ function renderEltern(){
       return eligible.length?Math.round(eligible.filter(p=>(td.present||[]).includes(p.id)).length/eligible.length*100):0;
     });
     const elA=document.getElementById('el-ch-att');
-    if(elA)CHS['el-ch-att']=new Chart(elA,{type:'bar',data:{labels:attDates,datasets:[{data:attVals,backgroundColor:attVals.map(v=>v>=80?'#1a6a35':v>=65?'#ca8a04':'#c0392b'),borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,max:100,grid:{color:'rgba(0,0,0,.05)'},ticks:{callback:v=>v+'%',font:{size:9}}}}}});
+    if(elA)CHS['el-ch-att']=new Chart(elA,{type:'bar',data:{labels:attDates,datasets:[{data:attVals,backgroundColor:attVals.map(v=>v>=75?'#1a6a35':v>=60?'#ca8a04':'#c0392b'),borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,max:100,grid:{color:'rgba(0,0,0,.05)'},ticks:{callback:v=>v+'%',font:{size:9}}}}}});
   }
 }
 

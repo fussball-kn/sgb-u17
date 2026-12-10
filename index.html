@@ -2985,7 +2985,7 @@ function renderFokusCards(){
   }
   // E: LOW_ATT
   if(cards.length<6&&fcTotDays>0){
-    const _lowAtt=D.players.filter(p=>!usedIds.has(p.id)).map(p=>{const att=Math.round(D.trainingDays.filter(td=>(td.present||[]).includes(p.id)).length/fcTotDays*100);return {p,att};}).filter(x=>x.att<70&&x.att>0).sort((a,b)=>a.att-b.att);
+    const _lowAtt=D.players.filter(p=>!usedIds.has(p.id)).map(p=>{const _st=getEffStats(p.id);const att=attPct(_st);return {p,att};}).filter(x=>x.att<70&&x.att>0).sort((a,b)=>a.att-b.att);
     if(_lowAtt.length>0){cards.push({p:_lowAtt[0].p,reason:'⚠️ Nur '+_lowAtt[0].att+'% Trainingsanwesenheit'});usedIds.add(_lowAtt[0].p.id);}
   }
   // F: LOAD_DROP
@@ -3120,8 +3120,8 @@ function renderSpielerMatrix(){
   wrap.innerHTML='<div style="overflow-x:auto"><table class="tbl tc-matrix" style="min-width:900px">'
     +'<thead><tr>'
     +'<th style="width:32px" title="Zum Diagrammvergleich markieren">📊</th><th>Spieler</th><th>Pos</th>'
-    +th('Anwes.','att')+th('Ø Dist.','dist')+th('Ø Spd','spd')+th('Ø Hi-Int','hi')+th('Ø Beschl.','ac')+th('Ø Abbrems.','dec')+th('Ø Ballkt.','ball')+th('Ø Belastg.','load')+th('Ø Schussst.','mshot')+th('Score','score')+'<th>Pflicht<br>Min</th><th>Test<br>Min</th>'+(isTr?'<th style="font-size:9px">Letzter<br>Login</th>':'')
-    +'<th>Trend</th>'
+    +th('Anwes.','att')+th('Ø Dist.','dist')+th('Ø Spd','spd')+th('Ø Hi-Int','hi')+th('Ø Beschl.','ac')+th('Ø Abbrems.','dec')+th('Ø Ballkt.','ball')+th('Ø Belastg.','load')+th('Ø Schussst.','mshot')+th('Score','score')+'<th>Pflicht<br>Min</th><th>Test<br>Min</th>'
+    +'<th>Trend</th>'+(isTr?'<th style="font-size:9px">Letzter<br>Login</th>':'')
     +'</tr></thead>'
     +'<tbody>'
     +rows.map(function(r){
@@ -3374,7 +3374,16 @@ function renderTeam(){
   const mA=(arr,k)=>{const v=arr.map(s=>parseFloat(s[k]||0)).filter(v=>v>0);return v.length?Math.max(...v).toFixed(1):'–';};
   // ── 6 KPIs ──
   const _trainingCount=D.trainingDays.length;
-  const _avgAttPct=D.trainingDays.length>0&&D.players.length>0?Math.round(D.trainingDays.reduce((sum,td)=>sum+(td.present||[]).length,0)/D.trainingDays.length/D.players.length*100):0;
+  // Team attendance: per-day eligible players (active, joined, not injured), reg days only
+  const _rtToday=new Date().toISOString().slice(0,10);
+  const _rtActive=D.players.filter(p=>!p.leftDate||p.leftDate>=_rtToday);
+  const _rtIsInj=(p,date)=>(p.injuries||[]).some(inj=>date>=inj.from&&(!inj.to||date<=inj.to));
+  const _rtRegTDs=D.trainingDays.filter(td=>!td.isHoliday);
+  const _rtAllTDs=D.trainingDays;
+  const _rtCalc=tds=>{const sc=tds.map(td=>{const el=_rtActive.filter(p=>(!p.joinDate||td.date>=p.joinDate)&&!_rtIsInj(p,td.date));if(!el.length)return null;return el.filter(p=>(td.present||[]).includes(p.id)||(td.ersatz||[]).includes(p.id)).length/el.length*100;}).filter(v=>v!==null);return sc.length?Math.round(sc.reduce((a,v)=>a+v,0)/sc.length):0;};
+  const _avgAttPct=_rtCalc(_rtRegTDs);
+  const _avgAttPctAll=_rtCalc(_rtAllTDs);
+  const _hasHolidays=D.trainingDays.some(td=>td.isHoliday);
   const _nonTWSess=D.sessions.filter(s=>!isTW(s.playerId));
   const _distSess=_nonTWSess.filter(s=>parseFloat(s.distance||0)>0);
   const _avgDistV=_distSess.length?_distSess.reduce((sum,s)=>sum+parseFloat(s.distance),0)/_distSess.length:null;
@@ -3386,7 +3395,7 @@ function renderTeam(){
   document.getElementById('t-sc-cards').innerHTML=
     '<div class="card" style="text-align:center;padding:12px 8px"><div style="font-size:9px;font-weight:700;color:var(--txt2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">KADER</div><div style="font-family:var(--fd);font-size:26px;font-weight:800;color:var(--txt);line-height:1">'+D.players.length+'</div><div style="font-size:10px;color:var(--txt3);margin-top:2px">Spieler</div></div>'
    +'<div class="card" style="text-align:center;padding:12px 8px"><div style="font-size:9px;font-weight:700;color:var(--txt2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">TRAININGSEINHEITEN</div><div style="font-family:var(--fd);font-size:26px;font-weight:800;color:var(--txt);line-height:1">'+_trainingCount+'</div><div style="font-size:10px;color:var(--txt3);margin-top:2px">erfasst</div></div>'
-   +'<div class="card" style="text-align:center;padding:12px 8px"><div style="font-size:9px;font-weight:700;color:var(--txt2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Ø ANWESENHEIT</div><div style="font-family:var(--fd);font-size:26px;font-weight:800;color:'+_attCol+';line-height:1">'+_avgAttPct+'%</div><div style="font-size:10px;color:var(--txt3);margin-top:2px">Saison-Schnitt</div></div>'
+   +'<div class="card" style="text-align:center;padding:12px 8px"><div style="font-size:9px;font-weight:700;color:var(--txt2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Ø ANWESENHEIT</div><div style="font-family:var(--fd);font-size:26px;font-weight:800;color:'+_attCol+';line-height:1">'+_avgAttPct+'%</div><div style="font-size:10px;color:var(--txt3);margin-top:3px">o. Ferien & Verletzung'+(_hasHolidays||_avgAttPctAll!==_avgAttPct?'<div style="font-size:9px;margin-top:2px">inkl. Ferien: '+_avgAttPctAll+'%</div>':'')+'</div></div>'
    +'<div class="card" style="text-align:center;padding:12px 8px"><div style="font-size:9px;font-weight:700;color:var(--txt2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Ø DISTANZ</div><div style="font-family:var(--fd);font-size:26px;font-weight:800;color:var(--txt);line-height:1">'+(_avgDistV!==null?_avgDistV.toFixed(1):'–')+'<span style="font-size:12px;font-weight:600"> km</span></div><div style="font-size:10px;color:var(--txt3);margin-top:2px">pro Einheit/Spieler</div></div>'
    +'<div class="card" style="text-align:center;padding:12px 8px"><div style="font-size:9px;font-weight:700;color:var(--txt2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Ø TOP SPEED</div><div style="font-family:var(--fd);font-size:26px;font-weight:800;color:var(--txt);line-height:1">'+(_avgSpdV!==null?_avgSpdV.toFixed(1):'–')+'<span style="font-size:12px;font-weight:600"> km/h</span></div><div style="font-size:10px;color:var(--txt3);margin-top:2px">Saison-Schnitt</div></div>'
    +'<div class="card" style="text-align:center;padding:12px 8px"><div style="font-size:9px;font-weight:700;color:var(--txt2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">TOP SPEED SAISON</div><div style="font-family:var(--fd);font-size:26px;font-weight:800;color:#1d4ed8;line-height:1">'+(_topSpdE?parseFloat(_topSpdE.maxSprint).toFixed(1):'–')+'<span style="font-size:12px;font-weight:600"> km/h</span></div><div style="font-size:10px;color:var(--txt3);margin-top:2px">'+(_topSpdPl?_topSpdPl.name.split(' ')[0]+' · '+fmtD(_topSpdE.date):'Kein Wert')+'</div></div>';
@@ -3719,7 +3728,7 @@ function renderStatsOv(){
   document.getElementById('sts-ov-cards').innerHTML=`
     <div class="card"><div class="cv">Ø Tore/Spiel</div><div class="cn" style="color:var(--grn)">${avgGoals}</div><div class="cs">Pflicht: ${avgPflG} · Test: ${avgTestG} · ${mrAll.length} Spiele</div></div>
     <div class="card"><div class="cv">Ø Gegentore/Spiel</div><div class="cn" style="color:var(--red)">${avgConc}</div><div class="cs">${filterLabel} · ${mrAll.length} Spiele</div></div>
-    <div class="card"><div class="cv">👟 Ø Anwesenheit Team</div><div class="cn" style="color:${attCol}">${Math.round(avgAtt)}%</div><div class="cs">${D.trainingDays.length} Trainingstage · ${D.players.length} Spieler</div></div>
+    <div class="card"><div class="cv">👟 Ø Anwesenheit Team</div><div class="cn" style="color:${attCol}">${Math.round(avgAtt)}%</div><div class="cs">o. Ferien & Verletzung · ${D.players.filter(p=>!p.leftDate||p.leftDate>=new Date().toISOString().slice(0,10)).length} aktive Spieler</div></div>
     <div class="card"><div class="cv">Bester Torschütze</div><div class="cn" style="font-size:14px">${topScorer.p?topScorer.p.name.split(' ')[0]:'–'}</div><div class="cs">${topScorer.g} Tore (${filterLabel})</div></div>
     <div class="card"><div class="cv">Ergebnis (${mrAll.length} Spiele)</div><div class="cn" style="font-size:14px;color:var(--grn)">${mrAll.filter(m=>res(m)==='win').length}S <span style="color:#ca8a04">${mrAll.filter(m=>res(m)==='draw').length}U</span> <span style="color:var(--red)">${mrAll.filter(m=>res(m)==='loss').length}N</span></div><div class="cs">aus Spielberichten</div></div>
     <div class="card"><div class="cv">Zuschauerschnitt</div><div class="cn" style="font-size:18px">${avgZu}</div><div class="cs">${zuArr.length} von ${mrAll.length} Spielen mit Daten</div></div>
@@ -4525,8 +4534,11 @@ function renderPlRec(p){
 
   // ── Anwesenheits-Streaks ───────────────────────────────────────────────────
   const _tdsAll=(D.trainingDays||[]).sort((a,b)=>a.date.localeCompare(b.date));
-  const _tdsReg=_tdsAll.filter(td=>!td.isHoliday);
-  const _tdsHol=_tdsAll.filter(td=>td.isHoliday);
+  const _plInjs=p.injuries||[];
+  const _plInjOn=date=>_plInjs.some(inj=>date>=inj.from&&(!inj.to||date<=inj.to));
+  // Filter: only count training days after joinDate, before leftDate, and not injured
+  const _tdsReg=_tdsAll.filter(td=>!td.isHoliday&&(!p.joinDate||td.date>=p.joinDate)&&(!p.leftDate||td.date<=p.leftDate)&&!_plInjOn(td.date));
+  const _tdsHol=_tdsAll.filter(td=>td.isHoliday&&(!p.joinDate||td.date>=p.joinDate)&&(!p.leftDate||td.date<=p.leftDate));
   const _plPresent=td=>(td.present||[]).includes(pid)||(td.ersatz||[]).includes(pid);
   const _present=_tdsReg.filter(_plPresent);
   const _presentHol=_tdsHol.filter(_plPresent);

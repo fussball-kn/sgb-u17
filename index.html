@@ -1080,6 +1080,10 @@ function chkPlayerPin(){
 
 function playerMode(p){
   curPlayer=p;isTr=false;isSL=false;isEltern=false;aPl=p.id;
+  // Track login timestamp for this player
+  const _lts=new Date().toISOString();
+  _loginData[p.id]=_lts;
+  if(_fbdb){_fbdb.collection('sgb').doc('logins').set({[p.id]:_lts},{merge:true}).catch(e=>console.error('login track:',e));}
   // Hide all nav buttons, show only player-mode pair
   document.querySelectorAll('.nb').forEach(b=>b.style.display='none');
   document.getElementById('nb-deine').style.display='';
@@ -5109,8 +5113,8 @@ const _ls=document.createElement('style');_ls.textContent='@keyframes spin{to{tr
 document.head.appendChild(_ls);
 document.body.appendChild(_lo);
 
-// Load player login data (separate lightweight doc)
-_fbdb.collection('sgb').doc('logins').get().then(snap=>{if(snap.exists){_loginData=snap.data()||{};}}).catch(()=>{});
+// Load player login data with real-time listener so trainer sees live updates
+_fbdb.collection('sgb').doc('logins').onSnapshot(snap=>{if(snap.exists){_loginData=snap.data()||{};}},()=>{});
 
 // Real-time listener — all viewers get live updates
 let _firstLoad=true;
